@@ -4,6 +4,24 @@ Jogo de luta 2D de plataforma para Android, feito em **Godot 4.4** (renderizador
 Inspiração: Street Fighter / KOF, com Naruto e Sasuke vindos do release `ninjas` do
 [Shinobi](https://github.com/WanderlanLima/Shinobi) (exportação do Shinobi Sprite Studio).
 
+## Baixar
+
+**APK mais recente:** https://github.com/WanderlanLima/Shinobi-Fighters/releases/latest/download/ShinobiFighters.apk
+
+Todas as versões ficam em [Releases](https://github.com/WanderlanLima/Shinobi-Fighters/releases).
+
+## Atualização automática
+
+- Cada push na `main` roda o workflow `APK Android (build e release)`, que gera o APK e publica o
+  release `v1.0.<número da execução>`. Mudanças só em `.md` ou `tools/` não geram build.
+- Ao abrir, o jogo consulta o release mais recente; se for mais novo que o instalado, a tela
+  inicial mostra **Nova versão — Baixar**, que abre o download. O APK novo instala por cima.
+- Para isso, todas as versões precisam da mesma assinatura. Cadastre em
+  Settings → Secrets and variables → Actions:
+  `ANDROID_KEYSTORE_BASE64` (o keystore em base64), `ANDROID_KEYSTORE_USER` (alias) e
+  `ANDROID_KEYSTORE_PASSWORD`. Sem eles o workflow usa uma chave temporária e avisa.
+  Guarde o arquivo `.keystore` em lugar seguro: perdê-lo impede atualizar quem já instalou.
+
 ## O que tem
 
 - **Lutadores**: Naruto Uzumaki e Sasuke Uchiha, com animações recortadas das exportações originais.
