@@ -7,11 +7,12 @@ extends CharacterBody2D
 signal hit_frame(fighter: Fighter, move_name: String, hit: Dictionary)
 signal knocked_out(fighter: Fighter)
 signal ultimate_started(fighter: Fighter)
+signal ultimate_cut(fighter: Fighter)
 signal state_changed(fighter: Fighter, state: int)
 
 enum S { IDLE, WALK, RUN, JUMPSQUAT, AIR, ATTACK, HITSTUN, AIR_HITSTUN, KNOCKDOWN, GETUP, GUARD, GUARDSTUN, CHARGE, KO, WIN, LOCKED }
 
-const VIS := 1.45 # escala visual: 1 px do sprite original = 1,45 px na arena
+const VIS := 1.15 # escala visual: 1 px do sprite original = 1,15 px na arena
 const GRAVITY := 2900.0
 const MAX_FALL := 1700.0
 const METER_MAX := 300.0
@@ -67,6 +68,9 @@ var aura: AnimatedSprite2D
 var shadow_ray: RayCast2D
 var _anim := ""
 var _flash_time := 0.0
+var _body: Array = [] # deslocamento do corpo (px nativos) em cada frame da animação atual
+var _move_origin_x := 0.0
+var _cut_done := false
 
 
 func setup(fighter_id: String, index: int, ctrl: Object, arena: Node) -> void:
@@ -90,9 +94,9 @@ func _build_nodes() -> void:
 	floor_snap_length = 8.0
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
-	rect.size = Vector2(46, 180)
+	rect.size = Vector2(40, 150)
 	shape.shape = rect
-	shape.position = Vector2(0, -90)
+	shape.position = Vector2(0, -75)
 	add_child(shape)
 
 	shadow_ray = RayCast2D.new()
@@ -138,6 +142,8 @@ func play_anim(anim_name: String, restart := true) -> void:
 		return
 	_anim = anim_name
 	_place(sprite, anim_name)
+	_body = FighterDB.anim(id, anim_name).get("body", [])
+	sprite.position.x = 0.0
 	sprite.play(anim_name)
 	sprite.frame = 0
 	sprite.speed_scale = 1.0
@@ -148,13 +154,30 @@ func anim_has(anim_name: String) -> bool:
 	return sprite.sprite_frames.has_animation(anim_name)
 
 
+## Deslocamento do corpo no frame atual (px nativos). O desenho é empurrado para trás nesse
+## valor, então o corpo fica sempre sobre o nó; durante golpes o nó anda junto com o corpo
+## (dash do Kakashi, teleporte do Sasuke), levando hurtbox, colisão, sombra e câmera.
+func body_offset() -> float:
+	var f := sprite.frame
+	if _body.is_empty() or f >= _body.size():
+		return 0.0
+	return float(_body[f])
+
+
 func _on_frame_changed() -> void:
 	var f := sprite.frame
+	if not _body.is_empty() and f < _body.size():
+		sprite.position.x = -float(_body[f]) * VIS
+		if state == S.ATTACK and _anim == cur_move:
+			global_position.x = _move_origin_x + (float(_body[f]) - float(_body[0])) * VIS * facing
 	var a := FighterDB.anim(id, _anim)
 	for s in a.get("sounds", []):
 		if int(s["f"]) == f:
 			Sfx.play(FighterDB.sound(id, String(s["n"])), -4.0)
 	if state == S.ATTACK and _anim == cur_move:
+		if cur_move == "ultimate" and not _cut_done and a.has("cut_frame") and f >= int(a["cut_frame"]):
+			_cut_done = true
+			ultimate_cut.emit(self)
 		var hits: Array = cur_move_data.get("hits", [])
 		for i in hits.size():
 			if int(hits[i]["f"]) == f and not hits_emitted.has(i):
@@ -426,7 +449,9 @@ func _st_ground(_delta: float) -> void:
 		if state != S.WALK:
 			set_state(S.WALK)
 		play_anim("walk", false)
-		sprite.speed_scale = 1.0 if x == facing else -1.0
+		# andando para trás: a corrida é espelhada para o lado do movimento
+		visual.scale.x = x
+		sprite.speed_scale = 1.0
 	else:
 		velocity.x = 0.0
 		if state != S.IDLE:
@@ -540,6 +565,10 @@ func start_move(move_name: String) -> void:
 	if is_on_floor():
 		velocity.x = 0.0
 		_face_opponent()
+	visual.scale.x = facing
+	_approach()
+	_move_origin_x = global_position.x
+	_cut_done = false
 	set_state(S.ATTACK)
 	var kind := String(cur_move_data.get("kind", ""))
 	if kind == "ultimate":
@@ -547,6 +576,26 @@ func start_move(move_name: String) -> void:
 	elif kind == "special":
 		battle.call("special_flash", self)
 	play_anim(move_name)
+
+
+## Shunshin até a distância em que o efeito da habilidade acerta o alvo (no jogo original o ninja
+## sempre se move até o alvo antes do golpe).
+func _approach() -> void:
+	var dist := float(cur_move_data.get("approach", 0.0)) * VIS
+	if dist <= 0.0 or opponent == null or not is_on_floor():
+		return
+	var dx := opponent.global_position.x - global_position.x
+	if absf(opponent.global_position.y - global_position.y) > 260.0 or absf(dx) > 1100.0:
+		return
+	if absf(absf(dx) - dist) < 40.0:
+		return
+	var side := signf(dx) if dx != 0.0 else float(facing)
+	var target_x := opponent.global_position.x - side * dist
+	target_x = clampf(target_x, -Stage.HALF_WIDTH + 30.0, Stage.HALF_WIDTH - 30.0)
+	battle.call("spawn_afterimage", self)
+	battle.call("spawn_ring", global_position + Vector2(0, -80), Color(1, 1, 1, 0.7), 0.5)
+	global_position.x = target_x
+	battle.call("spawn_dust", global_position, facing)
 
 
 func _st_attack(delta: float) -> void:
@@ -595,8 +644,9 @@ func _end_attack() -> void:
 
 ## Caixa de impacto em coordenadas de mundo. box = [x0, y0, x1, y1] em px do sprite a partir dos pés.
 func hitbox_world(box: Array) -> Rect2:
-	var x0 := float(box[0]) * VIS
-	var x1 := float(box[2]) * VIS
+	var b := body_offset()
+	var x0 := (float(box[0]) - b) * VIS
+	var x1 := (float(box[2]) - b) * VIS
 	var y0 := float(box[1]) * VIS
 	var y1 := float(box[3]) * VIS
 	if facing < 0:
@@ -606,11 +656,31 @@ func hitbox_world(box: Array) -> Rect2:
 	return Rect2(global_position + Vector2(x0, y0), Vector2(x1 - x0, y1 - y0))
 
 
+## Área ocupada pela animação de golpe atual (para a câmera enquadrar especial/ultimate).
+func attack_view_rect() -> Rect2:
+	if state != S.ATTACK or cur_move == "":
+		return Rect2()
+	var kind := String(cur_move_data.get("kind", ""))
+	if not kind in ["special", "ultimate", "heavy"]:
+		return Rect2()
+	var bd: Array = FighterDB.anim(id, cur_move).get("bounds", [])
+	if bd.size() < 4:
+		return Rect2()
+	var b := body_offset()
+	var x0 := (float(bd[0]) - b) * VIS
+	var x1 := (float(bd[2]) - b) * VIS
+	if facing < 0:
+		var t := x0
+		x0 = -x1
+		x1 = -t
+	return Rect2(global_position + Vector2(x0, float(bd[1]) * VIS), Vector2(x1 - x0, (float(bd[3]) - float(bd[1])) * VIS))
+
+
 func hurtbox_world() -> Rect2:
-	var h := 205.0
+	var h := 170.0
 	if state in [S.AIR_HITSTUN]:
-		h = 150.0
-	return Rect2(global_position + Vector2(-40, -h), Vector2(80, h))
+		h = 125.0
+	return Rect2(global_position + Vector2(-34, -h), Vector2(68, h))
 
 
 ## Chamado pela arena quando um golpe do oponente encosta. Retorna "hit" ou "block".

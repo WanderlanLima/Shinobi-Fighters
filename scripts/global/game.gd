@@ -1,12 +1,12 @@
 extends Node
 ## Estado global: escolhas do jogador, opções e mapa de entradas (teclado + toque).
 
-const FIGHTER_IDS := ["naruto", "sasuke"]
+const FIGHTER_IDS := ["kakashi", "sasuke"]
 
 enum Mode { VERSUS_CPU, TRAINING }
 
 var mode: int = Mode.VERSUS_CPU
-var p1_id := "naruto"
+var p1_id := "kakashi"
 var p2_id := "sasuke"
 var difficulty := 1 # 0 fácil, 1 normal, 2 difícil
 var touch_controls := -1 # -1 automático, 0 desligado, 1 ligado

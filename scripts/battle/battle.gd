@@ -53,6 +53,7 @@ func _ready() -> void:
 		f.hit_frame.connect(_on_hit_frame)
 		f.knocked_out.connect(_on_knocked_out)
 		f.ultimate_started.connect(_on_ultimate_started)
+		f.ultimate_cut.connect(_on_ultimate_cut)
 		fighters.append(f)
 		var c: String = FighterDB.data(ids[i]).get("color", "")
 		if c != "":
@@ -156,17 +157,28 @@ func _separate() -> void:
 
 
 func _update_camera(delta: float) -> void:
-	var a := fighters[0].global_position
-	var b := fighters[1].global_position
-	var mid := (a + b) * 0.5
-	var dist := absf(a.x - b.x)
-	var dy := absf(a.y - b.y)
-	var zoom := clampf(minf(1180.0 / (dist + 620.0), 560.0 / (dy + 330.0)), 0.62, 1.12)
-	var vh := get_viewport_rect().size.y
-	# chão perto da parte de baixo, sobrando espaço para os botões do controle de tela
-	var target_y := minf(-(vh * 0.5 - 150.0) / zoom, mid.y - 110.0)
-	camera.position = Vector2(mid.x, target_y)
-	camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), clampf(delta * 4.0, 0.0, 1.0))
+	# retângulo que precisa aparecer: os dois lutadores + a área da habilidade em andamento
+	var rect := Rect2()
+	for i in 2:
+		var f := fighters[i]
+		var r := Rect2(f.global_position + Vector2(-70, -200), Vector2(140, 200))
+		rect = r if i == 0 else rect.merge(r)
+	for f in fighters:
+		var av := f.attack_view_rect()
+		if av.size != Vector2.ZERO:
+			# a habilidade pode ir além da arena; enquadra só o que está dentro
+			av = av.intersection(Rect2(-Stage.HALF_WIDTH - 100, -1500, Stage.HALF_WIDTH * 2 + 200, 1700))
+			rect = rect.merge(av)
+	var vs := get_viewport_rect().size
+	var bottom_margin := 150.0 # espaço para o controle de tela
+	var zoom := minf((vs.x - 120.0) / maxf(rect.size.x, 1.0), (vs.y - bottom_margin - 110.0) / maxf(rect.size.y, 1.0))
+	zoom = clampf(zoom, 0.42, 1.15)
+	var cx := rect.get_center().x
+	# base do retângulo (chão) fica a bottom_margin da borda inferior
+	var cy := rect.end.y + bottom_margin / zoom - vs.y * 0.5 / zoom
+	cy = minf(cy, rect.get_center().y)
+	camera.position = Vector2(cx, cy)
+	camera.zoom = camera.zoom.lerp(Vector2(zoom, zoom), clampf(delta * 5.0, 0.0, 1.0))
 	if _shake_time > 0.0:
 		_shake_time -= delta
 		camera.offset = Vector2(randf_range(-_shake, _shake), randf_range(-_shake, _shake))
@@ -328,6 +340,24 @@ func _on_ultimate_started(f: Fighter) -> void:
 	tw.tween_property(dim, "color:a", 0.82, 0.25)
 	fx.special_flash(f, _colors[f.player_index])
 	shake(6.0, 0.3)
+	hud.call("show_move_name", f.player_index, String(f.data.get("labels", {}).get("ultimate", "Ultimate")))
+	if FighterDB.anim(f.id, "ultimate").has("cut_frame"):
+		# o cut-in entra no ponto da animação em que o jogo original mostrava o vídeo/retrato
+		await get_tree().create_timer(0.35).timeout
+		for x in fighters:
+			x.frozen = false
+		cinematic = false
+		return
+	await overlay.ultimate_cutin(f)
+	for x in fighters:
+		x.frozen = false
+	cinematic = false
+
+
+func _on_ultimate_cut(f: Fighter) -> void:
+	cinematic = true
+	for x in fighters:
+		x.frozen = true
 	await overlay.ultimate_cutin(f)
 	for x in fighters:
 		x.frozen = false

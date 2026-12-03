@@ -1,7 +1,7 @@
 # Shinobi Fighters
 
 Jogo de luta 2D de plataforma para Android, feito em **Godot 4.4** (renderizador Compatibility).
-Inspiração: Street Fighter / KOF, com Naruto e Sasuke vindos do release `ninjas` do
+Inspiração: Street Fighter / KOF, com Kakashi [Anbu] e Sasuke vindos do release `ninjas` do
 [Shinobi](https://github.com/WanderlanLima/Shinobi) (exportação do Shinobi Sprite Studio).
 
 ## Baixar
@@ -24,11 +24,11 @@ Todas as versões ficam em [Releases](https://github.com/WanderlanLima/Shinobi-F
 
 ## O que tem
 
-- **Lutadores**: Naruto Uzumaki e Sasuke Uchiha, com animações recortadas das exportações originais.
+- **Lutadores**: Kakashi Hatake [Anbu] e Sasuke Uchiha, com animações recortadas das exportações originais.
 - **Ataques básicos**: Soco ×3 em cadeia (l1 → l2 → l3, o último lança o oponente), Forte
   (lançador / anti-aéreo) e ataque aéreo.
-- **Especial** (custa 1 barra de chakra): Rasengan Ultra-Gigante / Katon: Gōkakyū no Jutsu.
-- **Ultimate** (custa 3 barras, não pode ser defendida): Estilo Vento: Rasen Shuriken / Kirin,
+- **Especial** (custa 1 barra de chakra): Arte da Espada: Estocada / Katon: Gōkakyū no Jutsu.
+- **Ultimate** (custa 3 barras, não pode ser defendida): Estilo Relâmpago: Espada Relâmpago Dupla / Kirin,
   com o vídeo de cut-in do jogo original (convertido para .ogv), a arte em close, a tela escurecida e
   invencibilidade durante o golpe.
 - **Ponto de impacto**: cada `hitEvent` do Spine vira um hit no frame certo; a hitbox é calculada a
@@ -99,7 +99,11 @@ Os spritesheets originais chegam a 12 285 px de largura, acima do limite das GPU
 1. corta cada animação em golpes (ex.: `attack` de 49 frames vira `l1` 6–20, `l2` 30–40, `l3` 41–48);
 2. recorta a transparência de cada frame, reduz as animações grandes (especial 0,4–0,5×,
    ultimate 0,35–0,5×) e empacota tudo em atlas de até 2048 px;
-3. remove o fundo preto opaco da ultimate do Naruto (o jogo escurece a tela por conta própria);
+3. corrige o pivô dos frames grandes: os PNGs individuais de algumas habilidades vêm maiores que a
+   célula do spritesheet (ultimate do Sasuke ×1,91, Katon ×1,48), e o pivô do JSON vale para a célula;
+   lê do esqueleto Spine o deslocamento do corpo (slot `L0`) em cada frame, para o lutador andar junto
+   com o corpo (dash do Kakashi), e mede a distância do efeito para o shunshin antes das habilidades;
+   troca o trecho de cut-in da ultimate (vídeo MP4 ou faixa preta desenhada) pelo cut-in do jogo;
 4. converte o `hitEvents` em hits com dano (`damagePercent`), frame e hitbox;
 5. copia sons das animações e vozes, retrato, arte de close e converte o MP4 para Ogg Theora.
 

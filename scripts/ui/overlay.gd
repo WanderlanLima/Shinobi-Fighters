@@ -89,6 +89,7 @@ func ultimate_cutin(f: Fighter) -> void:
 			t += get_process_delta_time()
 		vp.queue_free()
 		bg.queue_free()
+		return
 
 	# faixa diagonal com a arte em close
 	var band := Control.new()

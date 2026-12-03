@@ -11,14 +11,24 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	size = get_viewport_rect().size
 	get_viewport().size_changed.connect(func() -> void: size = get_viewport_rect().size)
-	var bg := TextureRect.new()
-	bg.texture = FighterDB.texture("naruto", "bg")
-	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	var bg := ColorRect.new()
+	bg.color = Color(0.07, 0.05, 0.12)
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	# os dois ninjas lado a lado, como na capa de um jogo de luta
+	var ids: Array = Game.FIGHTER_IDS
+	for i in ids.size():
+		var art := TextureRect.new()
+		art.texture = FighterDB.texture(ids[i], "full")
+		art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.size = Vector2(size.x * 0.42, size.y * 1.05)
+		art.position = Vector2(-size.x * 0.04 + i * size.x * 0.25, size.y * 0.0)
+		art.modulate = Color(1, 1, 1, 0.95 - i * 0.25)
+		art.flip_h = i == 1
+		add_child(art)
 	var shade := ColorRect.new()
-	shade.color = Color(0.02, 0.02, 0.06, 0.55)
+	shade.color = Color(0.02, 0.02, 0.06, 0.35)
 	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(shade)
 
