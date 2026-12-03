@@ -4,6 +4,7 @@ name: APK Android (build e release)
 # novo v1.0.<número da execução>. O link fixo para o APK mais recente é:
 #   https://github.com/<dono>/<repo>/releases/latest/download/ShinobiFighters.apk
 # O jogo instalado consulta esse release ao abrir e oferece a atualização.
+# Assinatura: secrets ANDROID_KEYSTORE_BASE64 / _USER / _PASSWORD (mesma chave em todas as versões).
 
 on:
   push:
