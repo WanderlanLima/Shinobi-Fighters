@@ -1,14 +1,13 @@
 class_name Stage
 extends Node2D
-## Arena de plataforma desenhada em código: céu ao entardecer, montanhas e penhascos com
-## parallax, cachoeira, chão de pedra, três plataformas atravessáveis por baixo e folhas no ar.
+## Arena estilo beat 'em up / Naruto Mobile desenhada em código: céu ao entardecer, montanhas e
+## penhascos com parallax, cachoeira e um chão em perspectiva onde se anda para os lados e em
+## profundidade (de Z_FAR, no fundo, até Z_NEAR, na frente).
 
 const HALF_WIDTH := 1150.0
-const PLATFORMS := [
-	{"x": -620.0, "y": -250.0, "w": 400.0},
-	{"x": 620.0, "y": -250.0, "w": 400.0},
-	{"x": 0.0, "y": -470.0, "w": 440.0},
-]
+const Z_FAR := -170.0
+const Z_NEAR := 80.0
+const HORIZON := -200.0
 
 var _rng := RandomNumberGenerator.new()
 
@@ -20,10 +19,7 @@ func _ready() -> void:
 	_build_parallax(0.35, Color(0.21, 0.20, 0.34), 220.0, -300.0, 130.0, 5)
 	_build_cliffs()
 	_build_trees()
-	_build_ground()
-	for p in PLATFORMS:
-		_build_platform(p["x"], p["y"], p["w"])
-	_build_walls()
+	_build_floor()
 	_build_leaves()
 
 
@@ -103,6 +99,7 @@ func _build_parallax(scroll: float, color: Color, peak: float, base_y: float, _j
 func _build_cliffs() -> void:
 	var px := Parallax2D.new()
 	px.scroll_scale = Vector2(0.6, 0.8)
+	px.position.y = HORIZON + 60.0
 	add_child(px)
 	var col := Color(0.16, 0.14, 0.22)
 	var light := Color(0.32, 0.24, 0.32)
@@ -143,6 +140,7 @@ func _build_cliffs() -> void:
 func _build_trees() -> void:
 	var px := Parallax2D.new()
 	px.scroll_scale = Vector2(0.85, 0.95)
+	px.position.y = HORIZON - 40.0
 	add_child(px)
 	var col := Color(0.17, 0.12, 0.24, 0.92)
 	for i in 12:
@@ -168,72 +166,57 @@ func _build_trees() -> void:
 			px.add_child(crown)
 
 
-func _build_ground() -> void:
-	var body := StaticBody2D.new()
-	body.collision_layer = Fighter.LAYER_WORLD
-	add_child(body)
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(HALF_WIDTH * 2.0 + 800.0, 400)
-	shape.shape = rect
-	shape.position = Vector2(0, 200)
-	body.add_child(shape)
+func _build_floor() -> void:
+	var w := HALF_WIDTH + 900.0
 	_painter(self, func(n: Node2D) -> void:
-		var w := HALF_WIDTH + 700.0
-		n.draw_rect(Rect2(-w, 0, w * 2, 500), Color(0.18, 0.13, 0.13))
-		n.draw_rect(Rect2(-w, 0, w * 2, 14), Color(0.55, 0.38, 0.30))
-		n.draw_rect(Rect2(-w, 14, w * 2, 6), Color(0.30, 0.20, 0.18))
-		var r := RandomNumberGenerator.new()
-		r.seed = 3
+		var top := HORIZON
+		# faixa de terra batida em perspectiva
+		var g := PackedVector2Array([Vector2(-w, top), Vector2(w, top), Vector2(w, 600), Vector2(-w, 600)])
+		n.draw_colored_polygon(g, Color(0.36, 0.26, 0.24))
+		# faixas mais claras/escuras simulando distância
+		var y := top
+		var step := 14.0
+		var i := 0
+		while y < 600.0:
+			var shade := 0.03 if i % 2 == 0 else -0.02
+			n.draw_rect(Rect2(-w, y, w * 2, step), Color(0.36 + shade, 0.26 + shade, 0.24 + shade))
+			y += step
+			step *= 1.18
+			i += 1
+		# linhas de fuga (dão a sensação de profundidade)
+		var vp := Vector2(0, top - 900.0)
 		var x := -w
-		var row := 0
-		while x < w:
-			var bw := r.randf_range(110, 190)
-			n.draw_rect(Rect2(x + 3, 24, bw - 6, 60), Color(0.24, 0.17, 0.16))
-			n.draw_rect(Rect2(x + 3 + bw * 0.5, 90, bw - 6, 60), Color(0.21, 0.15, 0.14))
-			x += bw
-			row += 1
+		while x <= w:
+			var p0 := Vector2(x * 0.42, top)
+			var dir := (Vector2(x, 600) - vp).normalized()
+			var p1 := p0 + dir * ((600.0 - top) / maxf(dir.y, 0.1))
+			n.draw_line(p0, p1, Color(0.22, 0.15, 0.14, 0.35), 2.0)
+			x += 180.0
+		# borda do fundo: cerca de madeira
+		n.draw_rect(Rect2(-w, top - 6, w * 2, 8), Color(0.55, 0.40, 0.30))
+		var fx := -w
+		while fx < w:
+			n.draw_rect(Rect2(fx, top - 70, 12, 66), Color(0.30, 0.20, 0.17))
+			n.draw_rect(Rect2(fx + 2, top - 70, 8, 6), Color(0.50, 0.36, 0.27))
+			fx += 90.0
+		n.draw_rect(Rect2(-w, top - 52, w * 2, 7), Color(0.40, 0.28, 0.22))
+		n.draw_rect(Rect2(-w, top - 28, w * 2, 7), Color(0.40, 0.28, 0.22))
+		# pedras e tufos espalhados
+		var r := RandomNumberGenerator.new()
+		r.seed = 11
+		for k in 70:
+			var sx := r.randf_range(-w, w)
+			var sy := r.randf_range(top + 10, 420)
+			var sc := 0.5 + (sy - top) / 500.0
+			n.draw_set_transform(Vector2(sx, sy), 0.0, Vector2(1.0, 0.45))
+			n.draw_circle(Vector2.ZERO, r.randf_range(4, 10) * sc, Color(0.27, 0.19, 0.17, 0.8))
+			n.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# limites laterais da arena (pilares)
+		for side in [-1.0, 1.0]:
+			var bx: float = side * (HALF_WIDTH + 40.0)
+			n.draw_rect(Rect2(bx - 22, top - 260, 44, 900), Color(0.18, 0.12, 0.14))
+			n.draw_rect(Rect2(bx - 22, top - 260, 44, 10), Color(0.55, 0.40, 0.30))
 	)
-
-
-func _build_platform(x: float, y: float, w: float) -> void:
-	var body := StaticBody2D.new()
-	body.collision_layer = Fighter.LAYER_PLATFORM
-	body.position = Vector2(x, y)
-	add_child(body)
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(w, 20)
-	shape.shape = rect
-	shape.position = Vector2(0, 10)
-	shape.one_way_collision = true
-	body.add_child(shape)
-	_painter(body, func(n: Node2D) -> void:
-		# cordas que seguram a plataforma
-		n.draw_line(Vector2(-w * 0.4, 0), Vector2(-w * 0.4 - 30, -900), Color(0.25, 0.2, 0.18), 3)
-		n.draw_line(Vector2(w * 0.4, 0), Vector2(w * 0.4 + 30, -900), Color(0.25, 0.2, 0.18), 3)
-		var pts := PackedVector2Array([Vector2(-w / 2, 0), Vector2(w / 2, 0), Vector2(w / 2 - 18, 26), Vector2(w / 2 - 50, 44), Vector2(-w / 2 + 50, 44), Vector2(-w / 2 + 18, 26)])
-		n.draw_colored_polygon(pts, Color(0.30, 0.22, 0.20))
-		n.draw_rect(Rect2(-w / 2, -6, w, 12), Color(0.62, 0.45, 0.33))
-		n.draw_rect(Rect2(-w / 2, 4, w, 3), Color(0.20, 0.14, 0.12))
-		var k := -w / 2 + 30
-		while k < w / 2 - 20:
-			n.draw_line(Vector2(k, -6), Vector2(k, 6), Color(0.45, 0.32, 0.24), 2)
-			k += 46
-	)
-
-
-func _build_walls() -> void:
-	for side in [-1.0, 1.0]:
-		var body := StaticBody2D.new()
-		body.collision_layer = Fighter.LAYER_WORLD
-		body.position = Vector2(side * (HALF_WIDTH + 50.0), -1000)
-		add_child(body)
-		var shape := CollisionShape2D.new()
-		var rect := RectangleShape2D.new()
-		rect.size = Vector2(100, 3000)
-		shape.shape = rect
-		body.add_child(shape)
 
 
 func _build_leaves() -> void:

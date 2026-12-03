@@ -66,8 +66,8 @@ FIGHTERS = {
             "l2": {"src": "chase1", "a": 20, "b": 34, "speed": 1.2, "move": {"dmg": 75, "kind": "light", "hitstun": 0.5, "knock": [420, -520], "launch": True}},
             "air": {"src": "chase1", "a": 20, "b": 28, "speed": 1.3, "move": {"dmg": 55, "kind": "air", "hitstun": 0.35, "knock": [220, 120]}},
             "heavy": {"src": "gatilho1", "speed": 1.2, "move": {"dmg": 100, "kind": "heavy", "hitstun": 0.6, "knock": [300, -760], "launch": True}},
-            "special": {"src": "skill", "speed": 1.1, "move": {"dmg": 190, "kind": "special", "cost": 1, "hitstun": 0.7, "knock": [650, -420], "launch": True}},
-            "ultimate": {"src": "uniqueSkill", "step": 2, "scale": 0.5, "cut": [12, 40], "move": {"dmg": 380, "kind": "ultimate", "cost": 3, "hitstun": 1.0, "knock": [900, -600], "launch": True, "unblockable": True}},
+            "special": {"src": "skill", "speed": 1.1, "approach": True, "move": {"dmg": 190, "kind": "special", "cost": 1, "hitstun": 0.7, "knock": [650, -420], "launch": True}},
+            "ultimate": {"src": "uniqueSkill", "step": 2, "scale": 0.5, "approach": True, "cut": [12, 40], "move": {"dmg": 380, "kind": "ultimate", "cost": 3, "hitstun": 1.0, "knock": [900, -600], "launch": True, "unblockable": True}},
         },
         "aura": "particulas/charge",
     },
@@ -155,10 +155,10 @@ def alpha_bbox(im, thr):
     return im.getchannel("A").point(lambda v: 255 if v > thr else 0).getbbox()
 
 
-def compute_hitbox(im, pivot):
+def compute_hitbox(im, pivot, body=0.0):
     """Caixa de impacto do frame do hit (px nativos a partir dos pés): pixels fortes à frente do corpo."""
     px, py = pivot
-    front = int(px + 22)
+    front = int(px + body + 22)
     if front >= im.width:
         return [20, -150, 130, -40]
     crop = im.crop((front, 0, im.width, im.height))
@@ -166,8 +166,8 @@ def compute_hitbox(im, pivot):
     if not bb:
         return [20, -150, 130, -40]
     box = [bb[0] + front - px, bb[1] - py, bb[2] + front - px, bb[3] - py]
-    box[0] = min(box[0], 30)
-    box[2] = max(box[2], 95)
+    box[0] = min(box[0], body + 30)
+    box[2] = max(box[2], body + 95)
     box[3] = min(box[3], 20)
     if box[3] - box[1] < 70:
         cy = (box[1] + box[3]) / 2
@@ -373,15 +373,15 @@ def build(pack_root, out_root, fid, cfg):
                 hits.append({
                     "f": r["lf"],
                     "dmg": round(mv["dmg"] * r["pct"] / total_pct, 1),
-                    "box": _cap(compute_hitbox(im, pivot), a.get("reach")),
+                    "box": _cap(compute_hitbox(im, pivot, track[r["lf"]]), a.get("reach")),
                     "final": r["final"] or r is raw[-1],
                 })
             mv["hits"] = hits
             if a.get("approach"):
-                im = Image.open(frame_path(root, src, idxs[raw[0]["lf"]])).convert("RGBA")
-                d = impact_distance(im, pivot)
-                if d is not None:
-                    mv["approach"] = round(min(max(d, 60.0), 420.0), 1)
+                # distância em que o alvo fica no centro da caixa do primeiro impacto
+                b0 = hits[0]["box"]
+                d = (b0[0] + b0[2]) / 2.0
+                mv["approach"] = round(min(max(d, 60.0), 520.0), 1)
             entry["move"] = mv
         anims[name] = entry
         extra = ""

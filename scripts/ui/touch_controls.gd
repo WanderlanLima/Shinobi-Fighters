@@ -27,13 +27,12 @@ func setup(f: Fighter) -> void:
 	canvas.draw.connect(_draw_controls)
 	# [ação, rótulo, deslocamento a partir do canto inferior direito, raio, cor]
 	buttons = [
-		{"action": "p1_light", "label": "SOCO", "off": Vector2(330, 90), "r": 58.0, "color": Color(1.0, 0.75, 0.3)},
-		{"action": "p1_heavy", "label": "FORTE", "off": Vector2(200, 110), "r": 58.0, "color": Color(1.0, 0.4, 0.3)},
-		{"action": "p1_jump", "label": "PULO", "off": Vector2(80, 170), "r": 52.0, "color": Color(0.5, 1.0, 0.6)},
-		{"action": "p1_guard", "label": "DEFESA", "off": Vector2(360, 215), "r": 46.0, "color": Color(0.6, 0.8, 1.0)},
-		{"action": "p1_special", "label": "ESPECIAL", "off": Vector2(240, 240), "r": 52.0, "color": Color(0.35, 0.75, 1.0)},
-		{"action": "p1_ult", "label": "ULTIMATE", "off": Vector2(110, 300), "r": 50.0, "color": Color(1.0, 0.3, 0.9)},
-		{"action": "p1_charge", "label": "CHAKRA", "off": Vector2(470, 110), "r": 40.0, "color": Color(0.4, 0.9, 1.0)},
+		{"action": "p1_light", "label": "ATAQUE", "off": Vector2(175, 120), "r": 74.0, "color": Color(1.0, 0.75, 0.3)},
+		{"action": "p1_heavy", "label": "JUTSU 1", "off": Vector2(335, 95), "r": 54.0, "color": Color(1.0, 0.45, 0.3), "skill": "heavy"},
+		{"action": "p1_special", "label": "JUTSU 2", "off": Vector2(300, 235), "r": 54.0, "color": Color(0.35, 0.75, 1.0), "skill": "special"},
+		{"action": "p1_ult", "label": "OUGI", "off": Vector2(170, 300), "r": 52.0, "color": Color(1.0, 0.3, 0.9)},
+		{"action": "p1_jump", "label": "PULO", "off": Vector2(60, 225), "r": 46.0, "color": Color(0.5, 1.0, 0.6)},
+		{"action": "p1_sub", "label": "SUBST.", "off": Vector2(470, 120), "r": 46.0, "color": Color(0.95, 0.85, 0.6), "skill": "sub"},
 	]
 
 
@@ -47,7 +46,7 @@ func _default_stick() -> Vector2:
 
 
 func _in_stick_zone(p: Vector2) -> bool:
-	return p.x < canvas.size.x - 540.0 and p.y > canvas.size.y * 0.3
+	return p.x < canvas.size.x - 540.0 and p.y > canvas.size.y * 0.25
 
 
 func _input(event: InputEvent) -> void:
@@ -110,8 +109,8 @@ func _set_dirs(v: Vector2) -> void:
 	var want := {
 		"p1_left": v.x < -DEAD,
 		"p1_right": v.x > DEAD,
-		"p1_up": v.y < -0.62,
-		"p1_down": v.y > 0.55,
+		"p1_up": v.y < -DEAD,
+		"p1_down": v.y > DEAD,
 	}
 	for a in want:
 		if want[a] != stick_dirs[a]:
@@ -153,8 +152,10 @@ func _draw_controls() -> void:
 		var col: Color = b["color"]
 		var down := touches.values().has(b["action"]) or Input.is_action_pressed(b["action"])
 		var is_ready := true
-		if b["action"] == "p1_special":
-			is_ready = meter >= Fighter.METER_BAR or fighter.infinite_meter
+		var cd_left := 0.0
+		if b.has("skill"):
+			cd_left = float(fighter.cooldown.get(b["skill"], 0.0)) if not fighter.infinite_meter else 0.0
+			is_ready = cd_left <= 0.0
 		elif b["action"] == "p1_ult":
 			is_ready = meter >= Fighter.METER_MAX or fighter.infinite_meter
 		var alpha := 0.62 if down else (0.38 if is_ready else 0.18)
@@ -165,10 +166,17 @@ func _draw_controls() -> void:
 			canvas.draw_arc(p, r + 7, -PI / 2, -PI / 2 + TAU * fill, 40, Color(1, 0.4, 0.95, 0.9), 5.0, true)
 			if is_ready:
 				canvas.draw_arc(p, r + 14 + 4 * sin(t * 6.0), 0, TAU, 40, Color(1, 0.5, 1, 0.5), 2.0, true)
-		elif b["action"] == "p1_special" and is_ready:
-			canvas.draw_arc(p, r + 6 + 3 * sin(t * 6.0), 0, TAU, 40, Color(0.5, 0.85, 1, 0.5), 2.0, true)
+		elif cd_left > 0.0:
+			# recarga: arco que se completa + segundos restantes
+			var total: float = Fighter.COOLDOWNS.get(b["skill"], 1.0)
+			canvas.draw_arc(p, r - 4, -PI / 2, -PI / 2 + TAU * (1.0 - cd_left / total), 40, Color(col.r, col.g, col.b, 0.8), 6.0, true)
+			var secs := str(int(ceil(cd_left)))
+			var ss := font.get_string_size(secs, HORIZONTAL_ALIGNMENT_LEFT, -1, 34)
+			canvas.draw_string_outline(font, p + Vector2(-ss.x / 2, -6), secs, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, 5, Color(0, 0, 0, 0.9))
+			canvas.draw_string(font, p + Vector2(-ss.x / 2, -6), secs, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
 		var label: String = b["label"]
 		var fs := 22 if r > 50.0 else 18
+		var ty := fs * 0.35 if cd_left <= 0.0 else r * 0.55
 		var ts := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
-		canvas.draw_string_outline(font, p + Vector2(-ts.x / 2, fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.8))
-		canvas.draw_string(font, p + Vector2(-ts.x / 2, fs * 0.35), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95 if is_ready else 0.5))
+		canvas.draw_string_outline(font, p + Vector2(-ts.x / 2, ty), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 4, Color(0, 0, 0, 0.8))
+		canvas.draw_string(font, p + Vector2(-ts.x / 2, ty), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 1, 1, 0.95 if is_ready else 0.5))

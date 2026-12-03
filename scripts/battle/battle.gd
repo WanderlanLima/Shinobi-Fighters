@@ -1,8 +1,12 @@
 extends Node2D
-## Partida: dois lutadores, arena de plataformas, câmera dinâmica, detecção de golpes
-## (hitbox x hurtbox), hitstop, tremor, rounds, timer, ultimate com cut-in, pausa e resultado.
+## Partida estilo Naruto Mobile: dois lutadores num chão com profundidade, câmera dinâmica,
+## golpes só acertam na mesma faixa de profundidade (dá para desviar andando para cima/baixo),
+## hitstop, tremor, substituição, rounds, timer, ougi com cut-in, pausa e resultado.
 
 const START_X := 300.0
+const START_Z := -45.0
+## Tolerância de profundidade por tipo de golpe: fora dela o golpe passa "na outra faixa".
+const DEPTH_REACH := {"light": 32.0, "air": 36.0, "heavy": 44.0, "special": 60.0, "ultimate": 110.0}
 const MAX_SEPARATION := 1150.0
 
 var fighters: Array[Fighter] = []
@@ -13,6 +17,7 @@ var hud: Node
 var touch: Node
 var overlay: Overlay
 var dim: Polygon2D
+var actors: Node2D
 
 var wins := [0, 0]
 var round_no := 0
@@ -37,11 +42,14 @@ func _ready() -> void:
 	dim.z_index = 1
 	add_child(dim)
 
+	actors = Node2D.new()
+	actors.y_sort_enabled = true # quem está mais à frente é desenhado por cima
+	actors.z_index = 2
+	add_child(actors)
 	var ids := [Game.p1_id, Game.p2_id]
 	for i in 2:
 		var f := Fighter.new()
-		f.z_index = 2 + (1 - i)
-		add_child(f)
+		actors.add_child(f)
 		var ctrl: Object
 		if i == 0 and not Game.autotest:
 			ctrl = PlayerController.new()
@@ -54,6 +62,7 @@ func _ready() -> void:
 		f.knocked_out.connect(_on_knocked_out)
 		f.ultimate_started.connect(_on_ultimate_started)
 		f.ultimate_cut.connect(_on_ultimate_cut)
+		f.substituted.connect(_on_substituted)
 		fighters.append(f)
 		var c: String = FighterDB.data(ids[i]).get("color", "")
 		if c != "":
@@ -99,8 +108,8 @@ func _start_round() -> void:
 	round_over = false
 	fighting = false
 	time_left = float(Game.round_time)
-	fighters[0].reset_for_round(Vector2(-START_X, 0), 1)
-	fighters[1].reset_for_round(Vector2(START_X, 0), -1)
+	fighters[0].reset_for_round(Vector2(-START_X, START_Z), 1)
+	fighters[1].reset_for_round(Vector2(START_X, START_Z), -1)
 	if round_no == 1:
 		fighters[0].meter = 100.0
 		fighters[1].meter = 100.0
@@ -138,8 +147,9 @@ func _separate() -> void:
 	var a := fighters[0]
 	var b := fighters[1]
 	var dx := b.global_position.x - a.global_position.x
-	var dy := absf(b.global_position.y - a.global_position.y)
-	if absf(dx) < 56.0 and dy < 150.0 and not a.is_invulnerable() and not b.is_invulnerable():
+	var dz := absf(b.depth() - a.depth())
+	var dh := absf(b.air_y - a.air_y)
+	if absf(dx) < 56.0 and dz < 26.0 and dh < 120.0 and not a.is_invulnerable() and not b.is_invulnerable():
 		var push := (56.0 - absf(dx)) * 0.5
 		var s := signf(dx) if dx != 0.0 else 1.0
 		a.global_position.x -= push * s
@@ -154,6 +164,7 @@ func _separate() -> void:
 			b.global_position.x -= excess * s2
 	for f in fighters:
 		f.global_position.x = clampf(f.global_position.x, -Stage.HALF_WIDTH + 30.0, Stage.HALF_WIDTH - 30.0)
+		f.global_position.y = clampf(f.global_position.y, Stage.Z_FAR, Stage.Z_NEAR)
 
 
 func _update_camera(delta: float) -> void:
@@ -161,8 +172,10 @@ func _update_camera(delta: float) -> void:
 	var rect := Rect2()
 	for i in 2:
 		var f := fighters[i]
-		var r := Rect2(f.global_position + Vector2(-70, -200), Vector2(140, 200))
+		var r := Rect2(f.feet() + Vector2(-70, -200), Vector2(140, 200))
 		rect = r if i == 0 else rect.merge(r)
+	# o chão inteiro (do fundo à frente) sempre aparece
+	rect = rect.merge(Rect2(rect.position.x, Stage.Z_FAR - 190.0, 1.0, Stage.Z_NEAR - Stage.Z_FAR + 190.0))
 	for f in fighters:
 		var av := f.attack_view_rect()
 		if av.size != Vector2.ZERO:
@@ -208,6 +221,9 @@ func _on_hit_frame(att: Fighter, move_name: String, hit: Dictionary) -> void:
 	if def == null or def.is_invulnerable() or round_over and def.hp <= 0.0:
 		return
 	var mv := att.cur_move_data
+	var kind0 := String(mv.get("kind", "light"))
+	if absf(att.depth() - def.depth()) > float(DEPTH_REACH.get(kind0, 40.0)):
+		return # o alvo está em outra faixa de profundidade
 	var box := att.hitbox_world(hit["box"])
 	var hurt := def.hurtbox_world()
 	if not box.intersects(hurt):
@@ -362,6 +378,13 @@ func _on_ultimate_cut(f: Fighter) -> void:
 	for x in fighters:
 		x.frozen = false
 	cinematic = false
+
+
+func _on_substituted(f: Fighter, from: Vector2) -> void:
+	fx.substitution(from, f.facing)
+	Sfx.play_path("res://assets/sfx/guard.mp3", -4.0, 0.8)
+	if f.player_index == 0:
+		hud.call("toast", "Substituição!")
 
 
 func special_flash(f: Fighter) -> void:

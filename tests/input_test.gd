@@ -12,9 +12,9 @@ var steps := [
 	[5.0, "p1_jump", true], [5.05, "p1_jump", false],
 	[5.25, "p1_jump", true], [5.3, "p1_jump", false],
 	[5.4, "p1_light", true], [5.45, "p1_light", false],
-	[6.5, "p1_charge", true], [8.0, "p1_charge", false],
+	[6.5, "p1_up", true], [7.5, "p1_up", false],
 	[8.2, "p1_special", true], [8.25, "p1_special", false],
-	[11.0, "p1_guard", true], [11.8, "p1_guard", false],
+	[11.0, "p1_sub", true], [11.1, "p1_sub", false],
 ]
 var log_states := []
 

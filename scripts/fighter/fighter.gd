@@ -1,13 +1,15 @@
 class_name Fighter
-extends CharacterBody2D
-## Lutador 2D. As animações vêm do fighter.json; o pivô (pés) de cada animação é a origem do nó.
-## Estados no estilo Street Fighter / KOF: andar, correr, pular (com pulo duplo para as
-## plataformas), defender, carregar chakra, combos, especial, ultimate, hitstun, knockdown.
+extends Node2D
+## Lutador 2D no estilo Naruto Mobile: o chão tem profundidade (o nó fica em x = horizontal,
+## y = faixa de profundidade); a altura do pulo é só um deslocamento do desenho (air_y).
+## Ataque normal em combo, 2 jutsus com recarga, ougi com 4 pontos e substituição (替身术)
+## no lugar da defesa. As animações vêm do fighter.json; o pivô dos pés é a origem do desenho.
 
 signal hit_frame(fighter: Fighter, move_name: String, hit: Dictionary)
 signal knocked_out(fighter: Fighter)
 signal ultimate_started(fighter: Fighter)
 signal ultimate_cut(fighter: Fighter)
+signal substituted(fighter: Fighter, from: Vector2)
 signal state_changed(fighter: Fighter, state: int)
 
 enum S { IDLE, WALK, RUN, JUMPSQUAT, AIR, ATTACK, HITSTUN, AIR_HITSTUN, KNOCKDOWN, GETUP, GUARD, GUARDSTUN, CHARGE, KO, WIN, LOCKED }
@@ -15,12 +17,12 @@ enum S { IDLE, WALK, RUN, JUMPSQUAT, AIR, ATTACK, HITSTUN, AIR_HITSTUN, KNOCKDOW
 const VIS := 1.15 # escala visual: 1 px do sprite original = 1,15 px na arena
 const GRAVITY := 2900.0
 const MAX_FALL := 1700.0
-const METER_MAX := 300.0
+const METER_MAX := 400.0 # 4 pontos de luta liberam a ougi
 const METER_BAR := 100.0
+const COOLDOWNS := {"heavy": 5.0, "special": 8.0, "sub": 9.0}
+const DEPTH_SPEED := 0.62 # andar em profundidade é mais lento, como em beat 'em up
 const BUFFER_TIME := 0.18
-const LAYER_WORLD := 1
-const LAYER_PLATFORM := 2
-const BUTTONS := ["light", "heavy", "special", "ult", "jump", "guard", "charge"]
+const BUTTONS := ["light", "heavy", "special", "ult", "jump", "sub"]
 
 var id := ""
 var data: Dictionary = {}
@@ -59,13 +61,15 @@ var _buffer := {}
 var _last_tap_dir := 0
 var _last_tap_time := -10.0
 var _clock := 0.0
-var _drop_timer := 0.0
+var velocity := Vector2.ZERO # x = horizontal, y = vertical do pulo (negativo = sobe)
+var vz := 0.0 # velocidade na profundidade
+var air_y := 0.0 # altura do pulo (0 = no chão, negativo = no ar)
+var cooldown := {"heavy": 0.0, "special": 0.0, "sub": 0.0}
 var _was_on_floor := true
 
 var visual: Node2D
 var sprite: AnimatedSprite2D
 var aura: AnimatedSprite2D
-var shadow_ray: RayCast2D
 var _anim := ""
 var _flash_time := 0.0
 var _body: Array = [] # deslocamento do corpo (px nativos) em cada frame da animação atual
@@ -89,21 +93,6 @@ func setup(fighter_id: String, index: int, ctrl: Object, arena: Node) -> void:
 
 
 func _build_nodes() -> void:
-	collision_layer = 0
-	collision_mask = LAYER_WORLD | LAYER_PLATFORM
-	floor_snap_length = 8.0
-	var shape := CollisionShape2D.new()
-	var rect := RectangleShape2D.new()
-	rect.size = Vector2(40, 150)
-	shape.shape = rect
-	shape.position = Vector2(0, -75)
-	add_child(shape)
-
-	shadow_ray = RayCast2D.new()
-	shadow_ray.target_position = Vector2(0, 900)
-	shadow_ray.collision_mask = LAYER_WORLD | LAYER_PLATFORM
-	add_child(shadow_ray)
-
 	visual = Node2D.new()
 	add_child(visual)
 	sprite = AnimatedSprite2D.new()
@@ -243,6 +232,11 @@ func unlock() -> void:
 func reset_for_round(pos: Vector2, face: int) -> void:
 	global_position = pos
 	velocity = Vector2.ZERO
+	vz = 0.0
+	air_y = 0.0
+	visual.position.y = 0.0
+	for k in cooldown:
+		cooldown[k] = 0.0
 	hp = max_hp
 	facing = face
 	visual.scale.x = facing
@@ -268,8 +262,6 @@ func _read_input(delta: float) -> void:
 	for b in BUTTONS:
 		if held(b) and not bool(_prev.get(b, false)):
 			_buffer[b] = BUFFER_TIME
-	if int(_input.get("y", 0)) < 0 and int(_prev.get("y", 0)) >= 0:
-		_buffer["jump"] = BUFFER_TIME
 	# toque duplo para correr / recuar
 	var x := int(_input.get("x", 0))
 	if x != 0 and int(_prev.get("x", 0)) != x:
@@ -329,11 +321,12 @@ func _physics_process(delta: float) -> void:
 	aura.speed_scale = 1.0
 	state_time += delta
 	invuln_time = maxf(0.0, invuln_time - delta)
-	if _drop_timer > 0.0:
-		_drop_timer -= delta
-		if _drop_timer <= 0.0:
-			set_collision_mask_value(LAYER_PLATFORM, true)
+	for k in cooldown:
+		cooldown[k] = maxf(0.0, cooldown[k] - delta)
 	_read_input(delta)
+	if peek("sub") and can_substitute():
+		pressed("sub")
+		_substitute()
 
 	match state:
 		S.IDLE, S.WALK:
@@ -353,10 +346,10 @@ func _physics_process(delta: float) -> void:
 			if stun_time <= 0.0:
 				combo_taken = 0
 				juggle_count = 0
-				set_state(S.IDLE if is_on_floor() else S.AIR)
-				play_anim("idle" if is_on_floor() else "jump")
+				set_state(S.IDLE if on_ground() else S.AIR)
+				play_anim("idle" if on_ground() else "jump")
 		S.AIR_HITSTUN:
-			if is_on_floor() and state_time > 0.08:
+			if on_ground() and state_time > 0.08:
 				_land_knockdown()
 		S.KNOCKDOWN, S.GETUP:
 			velocity.x = move_toward(velocity.x, 0.0, 2400.0 * delta)
@@ -367,11 +360,29 @@ func _physics_process(delta: float) -> void:
 		S.KO, S.WIN, S.LOCKED:
 			velocity.x = move_toward(velocity.x, 0.0, 2400.0 * delta)
 
-	if not is_on_floor():
+	_integrate(delta)
+
+
+func on_ground() -> bool:
+	return air_y >= 0.0 and velocity.y >= 0.0
+
+
+## Física simples de beat 'em up: x e profundidade no chão, altura do pulo separada.
+func _integrate(delta: float) -> void:
+	var was_ground := on_ground()
+	if not was_ground:
 		velocity.y = minf(velocity.y + GRAVITY * delta, MAX_FALL)
-	_was_on_floor = is_on_floor()
-	move_and_slide()
-	if is_on_floor() and not _was_on_floor:
+	global_position.x += velocity.x * delta
+	global_position.y += vz * delta
+	air_y += velocity.y * delta
+	if air_y >= 0.0:
+		air_y = 0.0
+		if velocity.y > 0.0:
+			velocity.y = 0.0
+	if on_ground():
+		vz = move_toward(vz, 0.0, 2400.0 * delta) if not state in [S.WALK, S.RUN] else vz
+	visual.position.y = air_y
+	if on_ground() and not was_ground:
 		_on_landed()
 
 
@@ -389,45 +400,34 @@ func _try_neutral_actions() -> bool:
 		if meter >= METER_MAX or infinite_meter:
 			start_move("ultimate")
 			return true
-		battle.call("notify", self, "Chakra insuficiente!")
+		battle.call("notify", self, "Ougi precisa de 4 pontos")
 	if pressed("special"):
-		if meter >= METER_BAR or infinite_meter:
+		if skill_ready("special"):
 			start_move("special")
 			return true
-		battle.call("notify", self, "Precisa de 1 barra de chakra")
+		battle.call("notify", self, "Jutsu em recarga")
 	if pressed("heavy"):
-		start_move("heavy")
-		return true
+		if skill_ready("heavy"):
+			start_move("heavy")
+			return true
+		battle.call("notify", self, "Jutsu em recarga")
 	if pressed("light"):
 		start_move("l1")
 		return true
 	if pressed("jump"):
-		if in_y() > 0 and _on_platform():
-			_drop_through()
-		else:
-			set_state(S.JUMPSQUAT)
-			play_anim("jump_squat" if anim_has("jump_squat") else "jump")
+		set_state(S.JUMPSQUAT)
+		play_anim("jump_squat" if anim_has("jump_squat") else "jump")
 		return true
 	return false
 
 
 func _st_ground(_delta: float) -> void:
 	_face_opponent()
-	if not is_on_floor():
+	if not on_ground():
 		set_state(S.AIR)
 		play_anim("jump")
 		return
 	if _try_neutral_actions():
-		return
-	if held("guard"):
-		set_state(S.GUARD)
-		play_anim("guard")
-		return
-	if held("charge"):
-		set_state(S.CHARGE)
-		play_anim("charge")
-		aura.visible = true
-		aura.play("aura")
 		return
 	if pressed("dash"):
 		_buffer.erase("dash_dir")
@@ -444,13 +444,16 @@ func _st_ground(_delta: float) -> void:
 			invuln_time = 0.12
 			return
 	var x := in_x()
-	if x != 0:
+	var y := in_y()
+	vz = y * walk_speed * DEPTH_SPEED
+	if x != 0 or y != 0:
 		velocity.x = x * walk_speed
 		if state != S.WALK:
 			set_state(S.WALK)
 		play_anim("walk", false)
 		# andando para trás: a corrida é espelhada para o lado do movimento
-		visual.scale.x = x
+		if x != 0:
+			visual.scale.x = x
 		sprite.speed_scale = 1.0
 	else:
 		velocity.x = 0.0
@@ -460,7 +463,7 @@ func _st_ground(_delta: float) -> void:
 
 
 func _st_run(_delta: float) -> void:
-	if not is_on_floor():
+	if not on_ground():
 		set_state(S.AIR)
 		play_anim("jump")
 		return
@@ -472,6 +475,7 @@ func _st_run(_delta: float) -> void:
 		velocity.x = 0.0
 		return
 	velocity.x = facing * run_speed
+	vz = in_y() * walk_speed * DEPTH_SPEED
 	if int(state_time * 10.0) % 2 == 0:
 		battle.call("spawn_afterimage", self)
 
@@ -496,6 +500,7 @@ func _last_state_was_run() -> bool:
 func _st_air(delta: float) -> void:
 	var x := in_x()
 	velocity.x = move_toward(velocity.x, x * walk_speed * 1.15, 1600.0 * delta)
+	vz = move_toward(vz, in_y() * walk_speed * DEPTH_SPEED * 0.8, 1400.0 * delta)
 	if pressed("jump") and air_jumps > 0:
 		air_jumps -= 1
 		velocity.y = -jump_speed * 0.88
@@ -538,18 +543,6 @@ func _on_landed() -> void:
 				velocity.x = 0.0
 
 
-func _on_platform() -> bool:
-	return is_on_floor() and global_position.y < -20.0
-
-
-func _drop_through() -> void:
-	set_collision_mask_value(LAYER_PLATFORM, false)
-	_drop_timer = 0.3
-	global_position.y += 4.0
-	set_state(S.AIR)
-	play_anim("jump")
-
-
 # ---------------------------------------------------------------- golpes
 
 func start_move(move_name: String) -> void:
@@ -559,16 +552,21 @@ func start_move(move_name: String) -> void:
 	cur_move_data = FighterDB.move(id, move_name)
 	hits_emitted.clear()
 	move_connected = false
-	var cost := float(cur_move_data.get("cost", 0)) * METER_BAR
-	if cost > 0.0 and not infinite_meter:
-		meter = maxf(0.0, meter - cost)
-	if is_on_floor():
+	var kind0 := String(cur_move_data.get("kind", ""))
+	if not infinite_meter:
+		if kind0 == "ultimate":
+			meter = 0.0
+		if cooldown.has(move_name):
+			cooldown[move_name] = COOLDOWNS[move_name]
+	if on_ground():
 		velocity.x = 0.0
 		_face_opponent()
 	visual.scale.x = facing
 	_approach()
 	_move_origin_x = global_position.x
 	_cut_done = false
+	if Game.autotest:
+		print("MOVE %s %s dist=%.0f dz=%.0f" % [id, move_name, absf(opponent.global_position.x - global_position.x) if opponent else -1.0, absf(opponent.depth() - depth()) if opponent else -1.0])
 	set_state(S.ATTACK)
 	var kind := String(cur_move_data.get("kind", ""))
 	if kind == "ultimate":
@@ -582,10 +580,10 @@ func start_move(move_name: String) -> void:
 ## sempre se move até o alvo antes do golpe).
 func _approach() -> void:
 	var dist := float(cur_move_data.get("approach", 0.0)) * VIS
-	if dist <= 0.0 or opponent == null or not is_on_floor():
+	if dist <= 0.0 or opponent == null or not on_ground():
 		return
 	var dx := opponent.global_position.x - global_position.x
-	if absf(opponent.global_position.y - global_position.y) > 260.0 or absf(dx) > 1100.0:
+	if absf(dx) > 1100.0:
 		return
 	if absf(absf(dx) - dist) < 40.0:
 		return
@@ -599,7 +597,7 @@ func _approach() -> void:
 
 
 func _st_attack(delta: float) -> void:
-	if is_on_floor():
+	if on_ground():
 		velocity.x = move_toward(velocity.x, 0.0, 2600.0 * delta)
 	var kind := String(cur_move_data.get("kind", ""))
 	var hits: Array = cur_move_data.get("hits", [])
@@ -611,12 +609,12 @@ func _st_attack(delta: float) -> void:
 			pressed("ult")
 			start_move("ultimate")
 			return
-		if peek("special") and (meter >= METER_BAR or infinite_meter):
+		if peek("special") and skill_ready("special"):
 			pressed("special")
 			start_move("special")
 			return
 	if kind == "light" and after_hit:
-		if peek("heavy") and move_connected:
+		if peek("heavy") and move_connected and skill_ready("heavy"):
 			pressed("heavy")
 			start_move("heavy")
 			return
@@ -634,7 +632,7 @@ func _st_attack(delta: float) -> void:
 func _end_attack() -> void:
 	cur_move = ""
 	cur_move_data = {}
-	if is_on_floor():
+	if on_ground():
 		set_state(S.IDLE)
 		play_anim("idle")
 	else:
@@ -653,7 +651,7 @@ func hitbox_world(box: Array) -> Rect2:
 		var t := x0
 		x0 = -x1
 		x1 = -t
-	return Rect2(global_position + Vector2(x0, y0), Vector2(x1 - x0, y1 - y0))
+	return Rect2(feet() + Vector2(x0, y0), Vector2(x1 - x0, y1 - y0))
 
 
 ## Área ocupada pela animação de golpe atual (para a câmera enquadrar especial/ultimate).
@@ -673,21 +671,60 @@ func attack_view_rect() -> Rect2:
 		var t := x0
 		x0 = -x1
 		x1 = -t
-	return Rect2(global_position + Vector2(x0, float(bd[1]) * VIS), Vector2(x1 - x0, (float(bd[3]) - float(bd[1])) * VIS))
+	return Rect2(feet() + Vector2(x0, float(bd[1]) * VIS), Vector2(x1 - x0, (float(bd[3]) - float(bd[1])) * VIS))
+
+
+## Ponto dos pés na tela (posição no chão + altura do pulo).
+func feet() -> Vector2:
+	return global_position + Vector2(0, air_y)
+
+
+func depth() -> float:
+	return global_position.y
+
+
+func skill_ready(skill: String) -> bool:
+	return infinite_meter or float(cooldown.get(skill, 0.0)) <= 0.0
+
+
+func can_substitute() -> bool:
+	return skill_ready("sub") and not state in [S.KO, S.WIN, S.LOCKED, S.KNOCKDOWN, S.GETUP] and opponent != null
+
+
+## Substituição: deixa um tronco no lugar e reaparece atrás do oponente, invencível por um instante.
+func _substitute() -> void:
+	var from := feet()
+	if not infinite_meter:
+		cooldown["sub"] = COOLDOWNS["sub"]
+	var side := float(opponent.facing)
+	global_position = Vector2(opponent.global_position.x - side * 120.0, opponent.global_position.y)
+	global_position.x = clampf(global_position.x, -Stage.HALF_WIDTH + 30.0, Stage.HALF_WIDTH - 30.0)
+	air_y = -70.0
+	velocity = Vector2(0, -380.0)
+	vz = 0.0
+	invuln_time = 0.4
+	combo_taken = 0
+	juggle_count = 0
+	cur_move = ""
+	stun_time = 0.0
+	_face_opponent()
+	set_state(S.AIR)
+	play_anim("jump")
+	substituted.emit(self, from)
 
 
 func hurtbox_world() -> Rect2:
 	var h := 170.0
 	if state in [S.AIR_HITSTUN]:
 		h = 125.0
-	return Rect2(global_position + Vector2(-34, -h), Vector2(68, h))
+	return Rect2(feet() + Vector2(-34, -h), Vector2(68, h))
 
 
 ## Chamado pela arena quando um golpe do oponente encosta. Retorna "hit" ou "block".
 func receive_hit(attacker: Fighter, move_data: Dictionary, hit: Dictionary, dmg: float) -> String:
 	var kind := String(move_data.get("kind", ""))
 	var from_front := signf(attacker.global_position.x - global_position.x) == float(facing) or absf(attacker.global_position.x - global_position.x) < 10.0
-	var can_block := state in [S.IDLE, S.WALK, S.GUARD, S.GUARDSTUN] and is_on_floor()
+	var can_block := false # sem defesa no estilo Naruto Mobile: escapa-se com a substituição
 	var wants_block := held("guard") or holding_back() or state == S.GUARDSTUN
 	if can_block and wants_block and from_front and not bool(move_data.get("unblockable", false)):
 		var chip := dmg * (0.12 if kind in ["special", "ultimate"] else 0.0)
@@ -713,7 +750,7 @@ func receive_hit(attacker: Fighter, move_data: Dictionary, hit: Dictionary, dmg:
 	if hp <= 0.0:
 		_go_ko(dir, knock)
 		return "hit"
-	if launch or not is_on_floor() or state == S.AIR_HITSTUN:
+	if launch or not on_ground() or state == S.AIR_HITSTUN:
 		juggle_count += 1
 		var kx := float(knock[0]) if launch else 180.0
 		var ky := float(knock[1]) if launch else -420.0
@@ -768,16 +805,13 @@ func celebrate() -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()
-	if state == S.KO and is_on_floor() and _anim != "die" and state_time > 0.2:
+	if state == S.KO and on_ground() and _anim != "die" and state_time > 0.2:
 		on_ko_landed()
 
 
 func _draw() -> void:
-	# sombra no chão/plataforma abaixo do lutador
-	if shadow_ray.is_colliding():
-		var p := shadow_ray.get_collision_point() - global_position
-		var dist := clampf(p.y / 600.0, 0.0, 1.0)
-		var w := 62.0 * (1.0 - dist * 0.5)
-		draw_set_transform(p + Vector2(0, 2), 0.0, Vector2(1.0, 0.28))
-		draw_circle(Vector2.ZERO, w, Color(0, 0, 0, 0.35 * (1.0 - dist * 0.6)))
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# sombra no chão (o nó fica no chão; o desenho sobe com o pulo)
+	var k := clampf(-air_y / 500.0, 0.0, 0.7)
+	draw_set_transform(Vector2(0, 2), 0.0, Vector2(1.0, 0.28))
+	draw_circle(Vector2.ZERO, 58.0 * (1.0 - k * 0.5), Color(0, 0, 0, 0.38 * (1.0 - k)))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

@@ -147,6 +147,28 @@ func special_flash(f: Fighter, color: Color) -> void:
 	_burst(pos, 26, color.lightened(0.5), 700.0, 0.5, 180.0, Vector2.UP, Vector2.ZERO, 1.2)
 
 
+## Tronco da substituição + fumaça.
+func substitution(pos: Vector2, dir: int) -> void:
+	_burst(pos + Vector2(0, -90), 22, Color(0.92, 0.92, 0.95, 0.85), 260.0, 0.7, 180.0, Vector2.UP, Vector2(0, -60), 4.0, false)
+	var log := Node2D.new()
+	log.position = pos + Vector2(0, -60)
+	add_child(log)
+	log.draw.connect(func() -> void:
+		log.draw_rect(Rect2(-18, -55, 36, 110), Color(0.52, 0.34, 0.20))
+		log.draw_rect(Rect2(-18, -55, 8, 110), Color(0.42, 0.27, 0.16))
+		log.draw_set_transform(Vector2(0, -55), 0.0, Vector2(1, 0.35))
+		log.draw_circle(Vector2.ZERO, 18, Color(0.78, 0.6, 0.4))
+		log.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		log.draw_line(Vector2(-10, -10), Vector2(10, 5), Color(0.3, 0.2, 0.1), 3))
+	log.queue_redraw()
+	var tw := log.create_tween().set_parallel(true)
+	tw.tween_property(log, "position:y", log.position.y + 50.0, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	tw.tween_property(log, "rotation", 1.4 * dir, 0.5)
+	tw.chain().tween_interval(0.4)
+	tw.chain().tween_property(log, "modulate:a", 0.0, 0.3)
+	tw.chain().tween_callback(log.queue_free)
+
+
 func ko_burst(pos: Vector2) -> void:
 	_sprite(pos, glow_tex, Color(1, 1, 1, 1), 1.0, 9.0, 0.7)
 	_sprite(pos, ring_tex, Color(1, 0.9, 0.6, 1), 0.3, 5.0, 0.6)

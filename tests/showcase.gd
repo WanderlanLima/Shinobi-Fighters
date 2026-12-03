@@ -16,9 +16,9 @@ func _ready() -> void:
 	battle = load("res://scenes/battle.tscn").instantiate()
 	add_child(battle)
 	var T := 2.4
-	for mv in ["light", "light", "light", "heavy", "special", "ult", "walkback"]:
+	for mv in ["light", "light", "light", "heavy", "special", "sub", "ult", "walkback", "depth"]:
 		seq.append([T, mv])
-		T += 0.25 if mv == "light" else (3.2 if mv != "ult" else 6.5)
+		T += 0.25 if mv == "light" else (1.2 if mv == "sub" else (3.2 if mv != "ult" else 6.5))
 	seq.append([T, "quit"])
 
 
@@ -32,6 +32,13 @@ func _physics_process(delta: float) -> void:
 		var step: String = seq.pop_front()[1]
 		if step == "quit":
 			get_tree().quit()
+			return
+		if step == "depth":
+			Input.action_press("p1_up")
+			get_tree().create_timer(0.8).timeout.connect(func() -> void:
+				Input.action_release("p1_up")
+				Input.action_press("p1_down"))
+			get_tree().create_timer(1.8).timeout.connect(func() -> void: Input.action_release("p1_down"))
 			return
 		if step == "walkback":
 			Input.action_press("p1_left")

@@ -24,6 +24,5 @@ func get_input() -> Dictionary:
 		"special": Input.is_action_pressed(prefix + "special"),
 		"ult": Input.is_action_pressed(prefix + "ult"),
 		"jump": Input.is_action_pressed(prefix + "jump"),
-		"guard": Input.is_action_pressed(prefix + "guard"),
-		"charge": Input.is_action_pressed(prefix + "charge"),
+		"sub": Input.is_action_pressed(prefix + "sub"),
 	}

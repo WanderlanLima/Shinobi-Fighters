@@ -27,8 +27,7 @@ const P1_KEYS := {
 	"p1_heavy": [KEY_K],
 	"p1_special": [KEY_L],
 	"p1_ult": [KEY_I],
-	"p1_guard": [KEY_U],
-	"p1_charge": [KEY_O],
+	"p1_sub": [KEY_U, KEY_SHIFT],
 	"pause": [KEY_ESCAPE, KEY_P],
 }
 
@@ -38,8 +37,7 @@ const P1_PAD := {
 	"p1_heavy": JOY_BUTTON_Y,
 	"p1_special": JOY_BUTTON_B,
 	"p1_ult": JOY_BUTTON_RIGHT_SHOULDER,
-	"p1_guard": JOY_BUTTON_LEFT_SHOULDER,
-	"p1_charge": JOY_BUTTON_BACK,
+	"p1_sub": JOY_BUTTON_LEFT_SHOULDER,
 	"pause": JOY_BUTTON_START,
 	"p1_left": JOY_BUTTON_DPAD_LEFT,
 	"p1_right": JOY_BUTTON_DPAD_RIGHT,

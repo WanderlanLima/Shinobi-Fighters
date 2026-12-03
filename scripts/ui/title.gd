@@ -61,7 +61,7 @@ func _ready() -> void:
 		Game.touch_controls = [1, 0, -1][Game.touch_controls + 1]
 		_refresh())
 	var help := Label.new()
-	help.text = "Teclado: A/D andar · W/Espaço pular · J soco · K forte · L especial · I ultimate · U defesa · O chakra\nToque duplo para correr · Baixo + Pulo desce da plataforma · Soco ×3 = combo"
+	help.text = "Teclado: WASD andar (W/S = profundidade) · Espaço pular · J ataque · K jutsu 1 · L jutsu 2 · I ougi · U substituição\nToque duplo para correr · Mude de faixa (cima/baixo) para desviar dos golpes"
 	help.add_theme_font_override("font", font)
 	help.add_theme_font_size_override("font_size", 18)
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))

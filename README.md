@@ -1,6 +1,6 @@
 # Shinobi Fighters
 
-Jogo de luta 2D de plataforma para Android, feito em **Godot 4.4** (renderizador Compatibility).
+Jogo de luta 2D estilo Naruto Mobile (briga de rua com profundidade) para Android, feito em **Godot 4.4** (renderizador Compatibility).
 Inspiração: Street Fighter / KOF, com Kakashi [Anbu] e Sasuke vindos do release `ninjas` do
 [Shinobi](https://github.com/WanderlanLima/Shinobi) (exportação do Shinobi Sprite Studio).
 
@@ -24,43 +24,41 @@ Todas as versões ficam em [Releases](https://github.com/WanderlanLima/Shinobi-F
 
 ## O que tem
 
-- **Lutadores**: Kakashi Hatake [Anbu] e Sasuke Uchiha, com animações recortadas das exportações originais.
-- **Ataques básicos**: Soco ×3 em cadeia (l1 → l2 → l3, o último lança o oponente), Forte
-  (lançador / anti-aéreo) e ataque aéreo.
-- **Especial** (custa 1 barra de chakra): Arte da Espada: Estocada / Katon: Gōkakyū no Jutsu.
-- **Ultimate** (custa 3 barras, não pode ser defendida): Estilo Relâmpago: Espada Relâmpago Dupla / Kirin,
-  com o vídeo de cut-in do jogo original (convertido para .ogv), a arte em close, a tela escurecida e
-  invencibilidade durante o golpe.
-- **Ponto de impacto**: cada `hitEvent` do Spine vira um hit no frame certo; a hitbox é calculada a
-  partir dos pixels do próprio frame (a parte à frente do corpo), e o impacto aparece onde a hitbox
-  encosta na hurtbox do oponente.
-- **Sensação de impacto**: hitstop, tremor de câmera, faíscas e anéis de choque (partículas),
-  corte diagonal, flash branco no atingido, contador de HITS, slow-motion no K.O.
-- **Sistema de luta**: defesa (botão ou segurar para trás), dano reduzido ao defender especiais, juggle
-  com limite, escala de dano em combos, cancelamento de golpes em especial/ultimate (estilo KOF),
-  corrida com toque duplo, recuo (backstep), knockdown e levantada com invencibilidade, carregar chakra
-  com a aura global de charge exportada.
-- **Plataforma**: arena larga com três plataformas que se atravessam por baixo, pulo duplo,
-  descer da plataforma com Baixo + Pulo, câmera que se afasta e acompanha os dois lutadores.
-- **Partida**: melhor de 3 rounds, timer de 99 s, CPU com 3 dificuldades, modo Treino (chakra
-  infinito e boneco que se recupera).
-- **Controle de tela** multitoque: joystick flutuante + 7 botões (Soco, Forte, Pulo, Defesa,
-  Especial, Ultimate com anel de carga, Chakra). Também funciona com teclado e gamepad.
+Estilo **Naruto Mobile** (Tencent): briga de rua 2D com profundidade, como Turtles in Time.
+
+- **Arena com profundidade**: o joystick move para os lados e para cima/baixo. Golpes só acertam
+  quem está na mesma faixa de profundidade, então dá para desviar trocando de faixa. Quem está mais
+  à frente é desenhado por cima, e a sombra marca o chão durante o pulo.
+- **Lutadores**: Kakashi Hatake [Anbu] e Sasuke Uchiha, do release `ninjas` do Shinobi.
+- **Ataque** em combo (Kakashi 2 golpes, Sasuke 3; o último lança), ataque aéreo.
+- **Jutsu 1 / Jutsu 2** com recarga (5 s / 8 s): Substituição: Explosão de Fumaça e
+  Arte da Espada: Estocada (Kakashi); Lâmina Chidori e Katon: Gōkakyū no Jutsu (Sasuke).
+- **Ougi** com 4 pontos de luta (ganhos ao acertar e ao apanhar): Espada Relâmpago Dupla / Kirin,
+  com cut-in no ponto exato do jogo original (vídeo do Sasuke, retrato do Kakashi).
+- **Substituição (替身术)** no lugar da defesa, recarga de 9 s: deixa um tronco e reaparece atrás
+  do oponente, saindo de combos.
+- **Ponto de impacto**: cada `hitEvent` do Spine vira um acerto no frame certo; a área de acerto vem
+  dos pixels do frame, medida a partir do corpo. Antes das habilidades o ninja dá um shunshin até a
+  distância em que o efeito acerta o alvo, como no jogo original.
+- **Impacto**: hitstop, tremor de câmera, faíscas e anéis de choque, corte diagonal, flash no
+  atingido, contador de HITS, câmera lenta no K.O.
+- **Partida**: melhor de 3 rounds, timer de 99 s, CPU com 3 dificuldades (alinha a faixa, desvia
+  trocando de faixa e usa substituição), modo Treino (sem recarga e ougi sempre pronta).
+- **Controle de tela**: joystick flutuante + ATAQUE, JUTSU 1, JUTSU 2 (com contagem da recarga),
+  OUGI (anel de pontos), PULO e SUBST. Também funciona com teclado e gamepad.
 
 ## Controles no PC
 
 | Ação | Tecla |
 |---|---|
-| Andar | A / D (ou setas) |
-| Pular (pulo duplo no ar) | W ou Espaço |
-| Correr / recuar | toque duplo para frente / para trás |
-| Descer da plataforma | S + Pulo |
-| Soco (×3 = combo) | J |
-| Forte | K |
-| Especial | L |
-| Ultimate | I |
-| Defesa | U (ou segurar para trás) |
-| Carregar chakra | O (segurar) |
+| Andar (lados e profundidade) | W A S D (ou setas) |
+| Pular | Espaço |
+| Correr | toque duplo para frente |
+| Ataque (repetir = combo) | J |
+| Jutsu 1 | K |
+| Jutsu 2 | L |
+| Ougi | I |
+| Substituição | U ou Shift |
 | Pausa | Esc / P |
 
 ## Abrir e gerar o APK

@@ -117,10 +117,11 @@ func _draw_hud() -> void:
 		var mw := bar_w * 0.62
 		var mx := x0 if left else x0 + bar_w - mw
 		var my := top + 62.0
-		var seg := mw / 3.0
+		var nseg := int(Fighter.METER_MAX / Fighter.METER_BAR)
+		var seg := mw / float(nseg)
 		var level := int(f.meter / Fighter.METER_BAR)
 		var t := Time.get_ticks_msec() / 1000.0
-		for s in 3:
+		for s in nseg:
 			var sx := mx + s * seg if left else mx + mw - (s + 1) * seg
 			canvas.draw_rect(Rect2(sx + 1, my, seg - 2, 12), Color(0, 0, 0, 0.7))
 			var fill := clampf((f.meter - s * Fighter.METER_BAR) / Fighter.METER_BAR, 0.0, 1.0)
@@ -131,9 +132,9 @@ func _draw_hud() -> void:
 				var fw := (seg - 4) * fill
 				var fx0 := sx + 2 if left else sx + seg - 2 - fw
 				canvas.draw_rect(Rect2(fx0, my + 2, fw, 8), c)
-		var lvl_txt := "MAX" if level >= 3 else str(level)
+		var lvl_txt := "OUGI!" if level >= nseg else "%d/%d" % [level, nseg]
 		var lx := mx + mw + 8 if left else mx - 8 - font.get_string_size(lvl_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
-		var lcol := Color(1, 0.4, 0.3) if level >= 3 else Color(0.6, 0.85, 1.0)
+		var lcol := Color(1, 0.4, 0.9) if level >= nseg else Color(0.6, 0.85, 1.0)
 		canvas.draw_string_outline(font, Vector2(lx, my + 14), lvl_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, 5, Color.BLACK)
 		canvas.draw_string(font, Vector2(lx, my + 14), lvl_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, lcol)
 	# timer
