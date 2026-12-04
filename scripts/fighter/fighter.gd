@@ -627,6 +627,10 @@ func _st_attack(delta: float) -> void:
 				pressed("light")
 				start_move("l3")
 				return
+			if cur_move == "l3" and anim_has("l4"):
+				pressed("light")
+				start_move("l4")
+				return
 
 
 func _end_attack() -> void:

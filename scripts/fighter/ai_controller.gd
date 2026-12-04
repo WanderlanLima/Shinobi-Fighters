@@ -91,7 +91,7 @@ func _decide() -> void:
 
 	# continuar combo
 	if me.state == Fighter.S.ATTACK:
-		if me.move_connected and me.cur_move in ["l1", "l2"] and _chance(0.55 + 0.2 * difficulty):
+		if me.move_connected and me.cur_move in ["l1", "l2", "l3"] and _chance(0.55 + 0.2 * difficulty):
 			_tap("light")
 		elif me.move_connected and me.cur_move in ["l2", "l3"]:
 			if me.meter >= Fighter.METER_MAX and _chance(0.6):

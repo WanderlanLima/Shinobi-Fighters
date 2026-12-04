@@ -30,6 +30,9 @@ Estilo **Naruto Mobile** (Tencent): briga de rua 2D com profundidade, como Turtl
   quem está na mesma faixa de profundidade, então dá para desviar trocando de faixa. Quem está mais
   à frente é desenhado por cima, e a sombra marca o chão durante o pulo.
 - **Lutadores**: Kakashi Hatake [Anbu] e Sasuke Uchiha, do release `ninjas` do Shinobi.
+  **Sasuke Uchiha [Clássico]** (ninja 90003) vem do
+  [Shinobi-Fighters-Extractor](https://github.com/WanderlanLima/Shinobi-Fighters-Extractor):
+  combo de 4 golpes, Shishi Rendan, Katon: Gōkakyū no Jutsu e Chidori (com o vídeo do especial).
 - **Ataque** em combo (Kakashi 2 golpes, Sasuke 3; o último lança), ataque aéreo.
 - **Jutsu 1 / Jutsu 2** com recarga (5 s / 8 s): Substituição: Explosão de Fumaça e
   Arte da Espada: Estocada (Kakashi); Lâmina Chidori e Katon: Gōkakyū no Jutsu (Sasuke).
@@ -117,6 +120,24 @@ python3 tools/build_fighters.py <pasta_com_os_zips_extraídos> .
 
 Os golpes de cada ninja ficam na tabela `FIGHTERS` do script (animação de origem, faixa de frames,
 dano, knockback). Depois acrescente o id em `Game.FIGHTER_IDS`.
+
+## Ninjas do Shinobi-Fighters-Extractor
+
+`tools/build_from_extrator.py` converte a pasta gerada por `naruto-exportar <id>`
+(`naruto_godot/<id>/`) para `assets/fighters/<fid>/`:
+
+```
+python3 tools/build_from_extrator.py /sdcard/Download/naruto_godot/90003 . \
+    /sdcard/Download/sprites/personagens/90003/retratos/portrait_90003_portrait_90003_Portrait.png
+```
+
+- Cada quadro junta todas as camadas de sprite do clipe da Unity (corpo, rastro do golpe) na
+  posição exata de cada uma (`offset_godot`).
+- Qual clipe vira qual animação/golpe fica na tabela `FIGHTERS` do script.
+- Aproximações: o quadro do acerto é estimado (no jogo original fica no logicdata cifrado) e a
+  bola de fogo do Katon e o raio do Chidori são desenhados com as texturas de `efeitos/texturas`,
+  porque os efeitos originais são cenas de partículas e malhas.
+- Precisa de Pillow; o vídeo da ougi usa ffmpeg se estiver instalado.
 
 ## Música
 

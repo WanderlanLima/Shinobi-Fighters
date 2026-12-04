@@ -16,7 +16,7 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	# os dois ninjas lado a lado, como na capa de um jogo de luta
-	var ids: Array = Game.FIGHTER_IDS
+	var ids: Array = Game.FIGHTER_IDS.slice(0, 2)
 	for i in ids.size():
 		var art := TextureRect.new()
 		art.texture = FighterDB.texture(ids[i], "full")
