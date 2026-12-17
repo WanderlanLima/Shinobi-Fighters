@@ -54,6 +54,13 @@ func _ready() -> void:
 	_button(col, "TREINO", func() -> void:
 		Game.mode = Game.Mode.TRAINING
 		Game.goto("res://scenes/select.tscn"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	var moves := _button(row, "GOLPES", func() -> void: _open_moves())
+	moves.custom_minimum_size = Vector2(170, 56)
+	var imp := _button(row, "IMPORTAR PERSONAGEM", func() -> void: Game.goto("res://scenes/import.tscn"))
+	imp.custom_minimum_size = Vector2(260, 56)
 	diff_button = _button(col, "", func() -> void:
 		Game.difficulty = (Game.difficulty + 1) % 3
 		_refresh())
@@ -61,7 +68,7 @@ func _ready() -> void:
 		Game.touch_controls = [1, 0, -1][Game.touch_controls + 1]
 		_refresh())
 	var help := Label.new()
-	help.text = "Teclado: WASD andar (W/S = profundidade) · Espaço pular · J ataque · K jutsu 1 · L jutsu 2 · I ougi · U substituição\nToque duplo para correr · Mude de faixa (cima/baixo) para desviar dos golpes"
+	help.text = "Teclado: WASD andar · Espaço pular · J ataque · K/L jutsus · I ougi · U substituição"
 	help.add_theme_font_override("font", font)
 	help.add_theme_font_size_override("font_size", 18)
 	help.add_theme_color_override("font_color", Color(1, 1, 1, 0.75))
@@ -93,7 +100,7 @@ func _ready() -> void:
 func _button(parent: Node, text: String, cb: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(440, 62)
+	b.custom_minimum_size = Vector2(440, 56)
 	b.add_theme_font_override("font", font)
 	b.add_theme_font_size_override("font_size", 30)
 	b.pressed.connect(cb)
@@ -105,3 +112,8 @@ func _refresh() -> void:
 	diff_button.text = "Dificuldade: " + Game.DIFFICULTY_NAMES[Game.difficulty]
 	var t := {-1: "Automático", 0: "Desligado", 1: "Ligado"}
 	touch_button.text = "Controle na tela: " + t[Game.touch_controls]
+
+
+func _open_moves() -> void:
+	get_tree().root.set_meta("movelist_back", "res://scenes/title.tscn")
+	Game.goto("res://scenes/movelist.tscn")

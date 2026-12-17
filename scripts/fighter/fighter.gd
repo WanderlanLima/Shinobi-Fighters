@@ -171,6 +171,8 @@ func _on_frame_changed() -> void:
 		var hits: Array = cur_move_data.get("hits", [])
 		for i in hits.size():
 			if int(hits[i]["f"]) == f and not hits_emitted.has(i):
+				if bool(cur_move_data.get("single", false)) and move_connected:
+					continue
 				hits_emitted[i] = true
 				hit_frame.emit(self, cur_move, hits[i])
 

@@ -1,7 +1,9 @@
 extends Node
 ## Estado global: escolhas do jogador, opções e mapa de entradas (teclado + toque).
 
-const FIGHTER_IDS := ["kakashi", "sasuke", "sasuke_classico", "abigail"]
+const BUILTIN_IDS := ["kakashi", "sasuke", "sasuke_classico", "abigail"]
+## Lutadores disponíveis: os do jogo + os importados no celular (user://fighters/index.json).
+var FIGHTER_IDS: Array = []
 
 enum Mode { VERSUS_CPU, TRAINING }
 
@@ -49,6 +51,7 @@ const P1_PAD := {
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
+	refresh_fighters()
 	autotest = OS.get_cmdline_user_args().has("--autotest")
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--p1="):
@@ -99,6 +102,16 @@ func _process(delta: float) -> void:
 		var img := get_viewport().get_texture().get_image()
 		img.save_jpg("%s/shot_%03d.jpg" % [_shot_dir, _shot_n], 0.8)
 		_shot_n += 1
+
+
+func refresh_fighters() -> void:
+	FIGHTER_IDS = BUILTIN_IDS.duplicate()
+	for e in MugenImporter.imported_list():
+		FIGHTER_IDS.append(String(e["id"]))
+	if not FIGHTER_IDS.has(p1_id):
+		p1_id = FIGHTER_IDS[0]
+	if not FIGHTER_IDS.has(p2_id):
+		p2_id = FIGHTER_IDS[1]
 
 
 func show_touch_controls() -> bool:

@@ -67,6 +67,9 @@ func _ready() -> void:
 		Game.p2_id = ids[randi() % ids.size()] if not ids.is_empty() else Game.p1_id
 		picking = 1
 		_refresh()))
+	bar.add_child(_button("GOLPES", func() -> void:
+		get_tree().root.set_meta("movelist_back", "res://scenes/select.tscn")
+		Game.goto("res://scenes/movelist.tscn")))
 	bar.add_child(_button("LUTAR!", func() -> void: Game.goto("res://scenes/battle.tscn")))
 	_refresh()
 	await get_tree().process_frame

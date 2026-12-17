@@ -355,6 +355,9 @@ def parse_cns(text):
             ctrl = None
             continue
         m = RE_STATE.match(line)
+        if m and cur is None:
+            # blocos [State N, ...] sem [Statedef] antes (comum no CMD) pertencem ao estado N
+            cur = states.setdefault(int(m.group(1)), {"params": {}, "controllers": []})
         if m and cur is not None:
             ctrl = {"type": "", "triggers": [], "params": {}}
             cur["controllers"].append(ctrl)

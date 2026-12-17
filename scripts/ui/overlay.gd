@@ -179,10 +179,13 @@ func show_result(winner: int) -> void:
 	var f: Fighter = battle.get("fighters")[winner]
 	var art := TextureRect.new()
 	art.texture = FighterDB.texture(f.id, "full")
+	art.texture_filter = FighterDB.filter_for(f.id)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	art.set_anchors_preset(Control.PRESET_LEFT_WIDE)
-	art.size = Vector2(root.size.x * 0.4, root.size.y)
+	# posição explícita: a arte ocupa a coluna esquerda inteira, sem sair da tela
+	art.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	art.position = Vector2(root.size.x * 0.02, root.size.y * 0.06)
+	art.size = Vector2(root.size.x * 0.4, root.size.y * 0.9)
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_child(art)
 	panel.move_child(art, 1)

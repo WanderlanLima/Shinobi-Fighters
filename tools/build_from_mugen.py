@@ -232,9 +232,17 @@ def build(char_dir, out_root, fid, cfg):
     if sp is not None:
         im = sp.image()
         big = im.resize((im.width * 4, im.height * 4), Image.NEAREST)
-        for key in ("portrait", "closeup", "full"):
+        for key in ("portrait", "closeup"):
             big.save(os.path.join(out, key + ".png"))
             arts[key] = key + ".png"
+    # arte de corpo inteiro (card da seleção e resultado): pose de vitória ampliada, fundo transparente
+    full = _pose_art(sff, air, cfg.get("pose", [181, 0]))
+    if full is not None:
+        full.save(os.path.join(out, "full.png"))
+        arts["full"] = "full.png"
+    elif "portrait" in arts:
+        shutil.copy(os.path.join(out, "portrait.png"), os.path.join(out, "full.png"))
+        arts["full"] = "full.png"
 
     data = {
         "id": fid, "name": cfg["name"], "color": cfg["color"], "stats": cfg["stats"],
@@ -243,6 +251,24 @@ def build(char_dir, out_root, fid, cfg):
     }
     with open(os.path.join(out, "fighter.json"), "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
+
+
+def _pose_art(sff, air, actions):
+    """Último quadro da primeira animação de pose que existir, recortado e ampliado (~420 px)."""
+    for act in actions:
+        if act not in air or not air[act]["frames"]:
+            continue
+        fr = air[act]["frames"][-1]
+        im, _, _ = mc.render_frame(sff, [(fr, fr["x"], fr["y"], fr["blend"].startswith("A"), 0)])
+        if im is None:
+            continue
+        bb = im.getchannel("A").getbbox()
+        if not bb:
+            continue
+        im = im.crop(bb)
+        k = max(1, round(420 / im.height))
+        return im.resize((im.width * k, im.height * k), Image.NEAREST)
+    return None
 
 
 def _move(a, sim, step, up, n_frames):

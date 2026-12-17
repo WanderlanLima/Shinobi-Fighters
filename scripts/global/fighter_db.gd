@@ -4,6 +4,31 @@ extends Node
 ## tamanho original da célula, então o pivô dos pés vale para todos os frames da animação.
 
 const ROOT := "res://assets/fighters/"
+const USER_ROOT := "user://fighters/" # personagens importados no celular
+
+
+## Pasta do lutador: embutido no jogo ou importado.
+func root(id: String) -> String:
+	if FileAccess.file_exists(ROOT + id + "/fighter.json"):
+		return ROOT + id + "/"
+	return USER_ROOT + id + "/"
+
+
+func is_imported(id: String) -> bool:
+	return root(id).begins_with("user://")
+
+
+## Carrega imagem: recurso importado (res://) ou PNG solto (user://).
+func _load_texture(path: String) -> Texture2D:
+	if path.begins_with("user://"):
+		var img := Image.load_from_file(path)
+		return ImageTexture.create_from_image(img) if img else null
+	return load(path) as Texture2D
+
+
+func forget(id: String) -> void:
+	_data.erase(id)
+	_frames.erase(id)
 
 var _data := {}
 var _frames := {}
@@ -13,7 +38,7 @@ var _empty: ImageTexture
 
 func data(id: String) -> Dictionary:
 	if not _data.has(id):
-		var path := ROOT + id + "/fighter.json"
+		var path := root(id) + "fighter.json"
 		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 		if typeof(parsed) != TYPE_DICTIONARY:
 			push_error("fighter.json inválido: " + path)
@@ -44,9 +69,9 @@ func texture(id: String, key: String) -> Texture2D:
 	var arts: Dictionary = data(id).get("arts", {})
 	if not arts.has(key):
 		return null
-	var path := ROOT + id + "/" + String(arts[key])
+	var path := root(id) + String(arts[key])
 	if not _textures.has(path):
-		_textures[path] = load(path)
+		_textures[path] = _load_texture(path)
 	return _textures[path]
 
 
@@ -54,9 +79,17 @@ func sound(id: String, sound_name: String) -> AudioStream:
 	var sounds: Dictionary = data(id).get("sounds", {})
 	if not sounds.has(sound_name):
 		return null
-	var path := ROOT + id + "/" + String(sounds[sound_name])
+	var path := root(id) + String(sounds[sound_name])
 	if not _textures.has(path):
-		_textures[path] = load(path) if ResourceLoader.exists(path) else null
+		if path.begins_with("user://"):
+			if path.ends_with(".wav"):
+				_textures[path] = AudioStreamWAV.load_from_file(path)
+			elif path.ends_with(".ogg"):
+				_textures[path] = AudioStreamOggVorbis.load_from_file(path)
+			else:
+				_textures[path] = null
+		else:
+			_textures[path] = load(path) if ResourceLoader.exists(path) else null
 	return _textures[path]
 
 
@@ -64,7 +97,7 @@ func video(id: String) -> VideoStream:
 	var v: Variant = data(id).get("video")
 	if v == null:
 		return null
-	var path := ROOT + id + "/" + String(v)
+	var path := root(id) + String(v)
 	return load(path) if ResourceLoader.exists(path) else null
 
 
@@ -74,7 +107,7 @@ func sprite_frames(id: String) -> SpriteFrames:
 	var d := data(id)
 	var pages: Array[Texture2D] = []
 	for p in d.get("pages", []):
-		pages.append(load(ROOT + id + "/" + String(p)) as Texture2D)
+		pages.append(_load_texture(root(id) + String(p)))
 	if _empty == null:
 		var img := Image.create(1, 1, false, Image.FORMAT_RGBA8)
 		_empty = ImageTexture.create_from_image(img)
