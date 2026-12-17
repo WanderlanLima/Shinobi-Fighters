@@ -112,6 +112,7 @@ func ultimate_cutin(f: Fighter) -> void:
 	band.add_child(line)
 	var art := TextureRect.new()
 	art.texture = FighterDB.texture(f.id, "closeup")
+	art.texture_filter = FighterDB.filter_for(f.id)
 	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
 	art.size = Vector2(size.y * 0.75 * 860.0 / 585.0, size.y * 0.75)

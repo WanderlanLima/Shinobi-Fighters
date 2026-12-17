@@ -1,7 +1,7 @@
 extends Node
 ## Estado global: escolhas do jogador, opções e mapa de entradas (teclado + toque).
 
-const FIGHTER_IDS := ["kakashi", "sasuke", "sasuke_classico"]
+const FIGHTER_IDS := ["kakashi", "sasuke", "sasuke_classico", "abigail"]
 
 enum Mode { VERSUS_CPU, TRAINING }
 
@@ -50,6 +50,11 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_register_inputs()
 	autotest = OS.get_cmdline_user_args().has("--autotest")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--p1="):
+			p1_id = a.substr(5)
+		elif a.begins_with("--p2="):
+			p2_id = a.substr(5)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shotdir="):
 			_shot_dir = a.substr(10)

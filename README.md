@@ -29,7 +29,9 @@ Estilo **Naruto Mobile** (Tencent): briga de rua 2D com profundidade, como Turtl
 - **Arena com profundidade**: o joystick move para os lados e para cima/baixo. Golpes só acertam
   quem está na mesma faixa de profundidade, então dá para desviar trocando de faixa. Quem está mais
   à frente é desenhado por cima, e a sombra marca o chão durante o pulo.
-- **Lutadores**: Kakashi Hatake [Anbu] e Sasuke Uchiha, do release `ninjas` do Shinobi.
+- **Lutadores**: Kakashi Hatake [Anbu] e Sasuke Uchiha (release `ninjas` do Shinobi), Sasuke
+  Uchiha [Clássico] (Naruto Mobile, via Shinobi-Fighters-Extractor) e Abigail Williams
+  (personagem MUGEN de Stardust Style).
   **Sasuke Uchiha [Clássico]** (ninja 90003) vem do
   [Shinobi-Fighters-Extractor](https://github.com/WanderlanLima/Shinobi-Fighters-Extractor):
   combo de 4 golpes, Shishi Rendan, Katon: Gōkakyū no Jutsu e Chidori (com o vídeo do especial).
@@ -138,6 +140,24 @@ python3 tools/build_from_extrator.py /sdcard/Download/naruto_godot/90003 . \
   bola de fogo do Katon e o raio do Chidori são desenhados com as texturas de `efeitos/texturas`,
   porque os efeitos originais são cenas de partículas e malhas.
 - Precisa de Pillow; o vídeo da ougi usa ffmpeg se estiver instalado.
+
+## Personagens MUGEN
+
+`tools/build_from_mugen.py` converte um personagem MUGEN (`.def`, `.sff`, `.air`, `.cns`/`.cmd`,
+`.snd`) para o formato do jogo:
+
+```
+python3 tools/build_from_mugen.py <pasta_do_personagem> . abigail
+```
+
+- `tools/mugen.py` lê SFF v1/v2 (RLE8, RLE5, LZ5, PNG e paletas), AIR (quadros, tempos, Clsn1/Clsn2),
+  SND (WAV) e CNS (estados e controladores).
+- `tools/mugen_compose.py` simula a linha do tempo de cada golpe: animação do personagem,
+  Explod e Helper (projéteis, tentáculos) compostos em cada quadro, VelSet vira o deslocamento
+  do corpo, e os acertos usam as caixas **Clsn1 reais** no tick em que o HitDef está ativo.
+- Brilhos com mistura aditiva viram transparência; silhuetas brancas de mistura subtrativa
+  ficam escuras. Sprites pequenos são ampliados com pixels nítidos (`"pixel": true`).
+- Os golpes escolhidos ficam na tabela `CHARACTERS` do script (estado do CNS, duração, dano).
 
 ## Música
 

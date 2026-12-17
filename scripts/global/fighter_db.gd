@@ -27,6 +27,15 @@ func anim(id: String, anim_name: String) -> Dictionary:
 	return anims.get(anim_name, {})
 
 
+## Personagens em pixel art (MUGEN) são desenhados sem suavização.
+func is_pixel(id: String) -> bool:
+	return bool(data(id).get("pixel", false))
+
+
+func filter_for(id: String) -> int:
+	return CanvasItem.TEXTURE_FILTER_NEAREST if is_pixel(id) else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+
+
 func move(id: String, anim_name: String) -> Dictionary:
 	return anim(id, anim_name).get("move", {})
 

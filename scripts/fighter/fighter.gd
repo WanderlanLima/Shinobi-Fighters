@@ -98,6 +98,7 @@ func _build_nodes() -> void:
 	sprite = AnimatedSprite2D.new()
 	sprite.centered = false
 	sprite.sprite_frames = FighterDB.sprite_frames(id)
+	sprite.texture_filter = FighterDB.filter_for(id)
 	visual.add_child(sprite)
 	sprite.frame_changed.connect(_on_frame_changed)
 	sprite.animation_finished.connect(_on_animation_finished)
@@ -766,7 +767,8 @@ func receive_hit(attacker: Fighter, move_data: Dictionary, hit: Dictionary, dmg:
 		cur_move = ""
 	else:
 		stun_time = float(move_data.get("hitstun", 0.3))
-		velocity.x = dir * float(knock[0])
+		# em golpes de vários acertos só o último empurra forte; os outros prendem o alvo no golpe
+		velocity.x = dir * (float(knock[0]) if is_final else minf(float(knock[0]), 70.0))
 		set_state(S.HITSTUN)
 		play_anim("hurt" if combo_taken % 2 == 1 else "hurt2")
 		cur_move = ""

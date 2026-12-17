@@ -35,6 +35,7 @@ func setup(f: Array, b: Node) -> void:
 		p.clip_contents = true
 		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		p.flip_h = i == 1
+		p.texture_filter = FighterDB.filter_for(fighters[i].id)
 		canvas.add_child(p)
 		portraits.append(p)
 		var cl := _label(46, Color(1, 0.85, 0.3))
